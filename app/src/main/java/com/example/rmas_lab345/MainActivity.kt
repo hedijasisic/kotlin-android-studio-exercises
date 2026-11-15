@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,6 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.ShortcutInfoCompat
 import com.example.rmas_lab345.ui.theme.RMASlab345Theme
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -344,3 +346,40 @@ fun StatusPickerPreview() {
 // ostale, pa bi se mogle označiti sve tri opcije odjednom.
 
 
+@Composable
+fun LateMinutesSlider(minutes: Int, onMinutesChange: (Int) -> Unit, enabled:
+Boolean, modifier: Modifier = Modifier) {
+    Column(modifier=modifier) {
+        Text(if(enabled) "Late: $minutes min" else "Late: -")
+        Slider(
+            value = minutes.toFloat(),
+            onValueChange = {onMinutesChange(it.roundToInt())},
+            valueRange = 5f..60f,
+            steps = 10,
+            enabled = enabled
+
+        )
+    }
+}
+
+@Preview(name = "enabled", showBackground = true)
+@Composable
+fun LateMinutesSliderEnabled() {
+    RMASlab345Theme{
+        Surface{
+            LateMinutesSlider(minutes = 15, onMinutesChange  ={}, enabled = true)
+        }
+    }
+}
+
+@Preview(name = "disabled", showBackground = true)
+@Composable
+fun LateMinutesSliderDisabled() {
+    RMASlab345Theme{
+        Surface{
+            LateMinutesSlider(minutes = 15, onMinutesChange  ={}, enabled = false)
+        }
+    }
+}// PREDVIDI 1: za korak od 5 minuta treba steps = 10 (11 intervala, 10 tačaka).
+// PREDVIDI 2: sa 5f..60f i steps = 12 ima 14 različitih vrijednosti (13 intervala).
+//   Širina intervala je 55 / 13 je priblizno 4,23, pa vrijednosti nisu cijeli brojevi
