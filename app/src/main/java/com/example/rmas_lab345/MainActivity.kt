@@ -30,8 +30,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -51,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -255,11 +258,16 @@ fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
             Text("No check-ins match the filter")
         } else {
             Column {
-                inWindow.forEach { checkIn ->
+                filtered.forEach { checkIn ->
                     CheckInCard(checkIn, allCheckIns)
                 }
             }
         }
+        ManualCheckInForm(
+            window = window,
+            existing = inWindow,
+            onSave = { checkIns = checkIns + it }
+        )
 
     }
 }
@@ -383,3 +391,98 @@ fun LateMinutesSliderDisabled() {
 }// PREDVIDI 1: za korak od 5 minuta treba steps = 10 (11 intervala, 10 tačaka).
 // PREDVIDI 2: sa 5f..60f i steps = 12 ima 14 različitih vrijednosti (13 intervala).
 //   Širina intervala je 55 / 13 je priblizno 4,23, pa vrijednosti nisu cijeli brojevi
+
+@Composable
+fun ManualCheckInForm(window: Window, existing: List<CheckIn>, onSave: (CheckIn) -> Unit,
+                      modifier: Modifier = Modifier) {
+    var index by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf(StatusKind.ON_TIME) }
+    var lateMinutes by rememberSaveable { mutableStateOf(5) }
+    var confirmed by rememberSaveable { mutableStateOf(false) }
+    val indexValid = Regex("IB\\d{3}").matches(index)
+    val nameValid = name.trim().contains(" ")
+    val canSave = indexValid && nameValid && confirmed
+
+    Column(modifier = modifier) {
+        Text(
+            text = "Manual check-in · ${window.label}",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        OutlinedTextField(
+            value = index,
+            onValueChange = { index = it.uppercase() },
+            label = { Text("Index") },
+            isError = index.isNotEmpty() && !indexValid,
+            supportingText = { Text("Format: IB + 3 digits") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("First and last name") },
+            isError = name.isNotEmpty() && !nameValid,
+            supportingText = { Text("e.g. Tarik Hodžić") },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        StatusPicker(selected = kind, onSelect = { kind = it })
+
+        LateMinutesSlider(
+            minutes = lateMinutes,
+            onMinutesChange = { lateMinutes = it },
+            enabled = kind == StatusKind.LATE
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = confirmed,
+                    role = Role.Checkbox,
+                    onValueChange = { confirmed = it }
+                )
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = confirmed, onCheckedChange = null)
+            Text("Confirmed in person", modifier = Modifier.padding(start = 8.dp))
+        }
+
+        Button(
+            enabled = canSave,
+            onClick = {
+                val status = kind.toStatus(lateMinutes)
+                val minutes = when (status) {
+                    CheckInStatus.OnTime -> window.startMinutes()
+                    is CheckInStatus.Late -> window.startMinutes() + status.minutes
+                    CheckInStatus.Absent -> 0
+                }
+                onSave(
+                    CheckIn(
+                        student = Student(index.trim(), name.trim()),
+                        window = window,
+                        status = status,
+                        minutes = minutes
+                    )
+                )
+                index = ""
+                name = ""
+                kind = StatusKind.ON_TIME
+                lateMinutes = 5
+                confirmed = false
+            }
+        ) {
+            Text("Add check-in")
+        }
+    }
+} // PREDVIDI: checkIns + it pravi novu listu, pa se vrijednost state-a promijeni
+// i ekran se osvježi. Kod MutableList i add() ista lista ostaje isti objekat,
+// state vidi istu vrijednost i ne pokreće rekompoziciju: nova kartica se ne bi
+// pojavila na ekranu iako je u listi, dok nešto drugo ne izazove rekompoziciju.
+
+
+
