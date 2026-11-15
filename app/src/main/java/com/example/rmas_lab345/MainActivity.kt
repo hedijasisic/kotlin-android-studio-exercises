@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -222,6 +223,7 @@ fun CheckInCard(checkIn: CheckIn,allCheckIns: List<CheckIn>, modifier: Modifier 
 fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
     var openWindow by rememberSaveable { mutableStateOf<Window?>(null) }
     var checkIns by remember {mutableStateOf(sampleCheckIns)}
+    var query by rememberSaveable { mutableStateOf("") }
     Column(modifier = modifier.fillMaxSize()
         .verticalScroll(rememberScrollState()).padding(16.dp)) {
         WindowControls(openWindow = openWindow, onOpen = { openWindow = it }, modifier = modifier)
@@ -231,12 +233,40 @@ fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
         Text("Open a window to see checkins")
     } else {
         val inWindow = allCheckIns.filter { it.window == window }
+        val filtered = inWindow.filter{it.student.name.contains(query,ignoreCase = true)}
         AttendanceSummary(inWindow)
-        Column {
-            inWindow.forEach { checkIn ->
-                CheckInCard(checkIn, allCheckIns)
+        SearchField(query=query, onQueryChange = { query = it })
+        if(filtered.isEmpty()) {
+            Text("No check-ins match the filter")
+        } else {
+            Column {
+                inWindow.forEach { checkIn ->
+                    CheckInCard(checkIn, allCheckIns)
+                }
             }
         }
 
+    }
+}
+@Composable
+fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
+     OutlinedTextField(
+         value = query,
+         onValueChange = onQueryChange,
+         label = {Text("Search student")},
+         placeholder = {Text("e.g. Amir")},
+         singleLine = true,
+         modifier = modifier.fillMaxWidth()
+     )
+}
+@Preview(showBackground = true)
+@Composable
+fun SearchFieldPreview() {
+    RMASlab345Theme {
+        Surface{
+            SearchField(query = "ami", onQueryChange = {})
+        // PREDVIDI: tekst se neće mijenjati. Polje uvijek prikazuje 'query',
+        // onQueryChange = {} ništa ne sprema, pa nakon kucanja ostaje prazno.
+        }
     }
 }
