@@ -1,27 +1,45 @@
 package com.example.rmas_lab345
 
+import android.R.id.primary
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.ShortcutInfoCompat
 import com.example.rmas_lab345.ui.theme.RMASlab345Theme
 
 class MainActivity : ComponentActivity() {
@@ -44,39 +62,177 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-fun CheckInCard(checkIn: CheckIn, modifier: Modifier = Modifier) {
-    val statusText = when(val status = checkIn.status) {
-        CheckInStatus.OnTime -> "On time"
-        is CheckInStatus.Late -> "Late ${status.minutes} minutes"
-        CheckInStatus.Absent -> "Absent"
-    }
-    Row (modifier = modifier.padding(all = 8.dp)) {
-        Image(
-            painter = painterResource(R.drawable.maca),
-            contentDescription = "Avatar studenta ${checkIn.student.name}",
-            modifier = Modifier.size(80.dp).clip(CircleShape),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Column{
-            Text (text = checkIn.student.name)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = statusText)
-        }
-    }
-}
+//@Composable
+//fun CheckInCard(checkIn: CheckIn, modifier: Modifier = Modifier) {
+//    val statusText = when(val status = checkIn.status) {
+//        CheckInStatus.OnTime -> "On time"
+//        is CheckInStatus.Late -> "Late ${status.minutes} minutes"
+//        CheckInStatus.Absent -> "Absent"
+//    }
+//    Row (modifier = modifier.padding(all = 8.dp)) {
+//        Image(
+//            painter = painterResource(R.drawable.maca),
+//            contentDescription = "Avatar studenta ${Avatar(checkIn.student.initials())}",
+//            modifier = Modifier.size(80.dp).clip(CircleShape),
+//        )
+//        Spacer(modifier = Modifier.width(8.dp))
+//        Column{
+//            Text (text = checkIn.student.name)
+//            Spacer(modifier = Modifier.height(4.dp))
+//            Text(text = statusText)
+//        }
+//    }
+//}
 @Preview(name = "On time", showBackground = true)
 @Composable
-fun CheckInCardPreview0() {
-    CheckInCard(sampleCheckIns[0])
+fun CheckInRow0() {
+    CheckInRow(sampleCheckIns[0])
 }
 @Preview(name = "Late", showBackground = true)
 @Composable
-fun CheckInCardPreview1() {
-    CheckInCard(sampleCheckIns[1])
+fun CheckInRow1() {
+    CheckInRow(sampleCheckIns[1])
 }
 @Preview(name = "Absent", showBackground = true)
 @Composable
-fun CheckInCardPreview2() {
-    CheckInCard(sampleCheckIns[4])
+fun CheckInRow2() {
+    CheckInRow(sampleCheckIns[4])
+}
+
+@Composable
+fun AttendanceSummary(checkIns: List<CheckIn>, modifier: Modifier = Modifier) {
+    val onTime = checkIns.count{it.status == CheckInStatus.OnTime}
+    val late = checkIns.count{it.status is CheckInStatus.Late}
+    val absent = checkIns.count{it.status == CheckInStatus.Absent}
+    Row {
+        Text("On time: $onTime , Late $late, Absent $absent")
+    }
+}
+@Preview(showBackground = true)
+@Composable
+fun AttendanceSummaryPreview() {
+    AttendanceSummary(sampleCheckIns)
+}
+
+@Composable
+fun Avatar(initials: String, modifier: Modifier = Modifier) {
+    Box(modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+    contentAlignment = Alignment.Center ) {
+        Text (
+            text = initials,
+            color = MaterialTheme.colorScheme.onPrimary
+        )
+    }
+}
+
+@Composable
+fun StatusBadge(status: CheckInStatus, modifier: Modifier = Modifier) {
+    Text(
+        text = status.label(),
+        color = status.color(),
+        modifier = modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    )
+}
+@Composable
+fun CheckInRow(checkIn: CheckIn, modifier: Modifier = Modifier) {
+    Row (
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box {
+            Avatar(checkIn.student.initials())
+            if(checkIn.status is CheckInStatus.Late) {
+                Box(
+                    modifier = Modifier.size(10.dp).background(MaterialTheme.colorScheme.error, CircleShape)
+                        .align(Alignment.BottomEnd)
+                )
+            }
+        }
+        Column (modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+        {
+            Text(
+                text = checkIn.student.name,
+                style = MaterialTheme.typography.titleMedium
+            )
+            StatusBadge(checkIn.status)
+        }
+        Text(text = checkIn.timeText())
+    }
+}
+@Composable
+fun CheckInStatus.color() : androidx.compose.ui.graphics.Color = when(this) {
+    CheckInStatus.OnTime -> MaterialTheme.colorScheme.primary
+    is CheckInStatus.Late -> MaterialTheme.colorScheme.error
+    CheckInStatus.Absent -> MaterialTheme.colorScheme.outline
+}
+
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun CheckInRowPreview() {
+    RMASlab345Theme{
+        Surface {
+            Column {
+                CheckInRow(CheckIn(sampleCheckIns[0].student, sampleCheckIns[0].window, sampleCheckIns[0].minutes, sampleCheckIns[0].status))
+                CheckInRow(CheckIn(sampleCheckIns[1].student, sampleCheckIns[1].window, sampleCheckIns[1].minutes, sampleCheckIns[1].status))
+                CheckInRow(CheckIn(sampleCheckIns[4].student, sampleCheckIns[4].window, sampleCheckIns[4].minutes, sampleCheckIns[4].status))
+            }
+        }
+    }
+}
+
+@Composable
+fun WindowControls(openWindow: Window?,
+                   onOpen: (Window) -> Unit,
+                   modifier: Modifier = Modifier) {
+
+    Column(modifier =modifier ){
+        Text(text = "Open: ${openWindow?.label ?: "none"}")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Window.entries.forEach { w ->
+                Button(onClick = {onOpen(w)}, enabled = openWindow !=w) {
+                    Text(w.label)
+                }
+            }
+        }
+    }
+}
+@Composable
+fun CheckInCard(checkIn: CheckIn,allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
+    var expanded by remember{mutableStateOf(false)}
+    val studentCheckIns = allCheckIns.filter { it.student == checkIn.student }
+
+    Column(
+        modifier = modifier.clickable{expanded = !expanded }
+    ) {
+        CheckInRow(checkIn)
+        if(expanded) {
+            Column(modifier = Modifier.padding(start = 64.dp)) {
+                sampleCheckIns.forEach() { c ->
+                    Text(text = "${c.window.label}: ${c.status.label()}")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
+    var openWindow by rememberSaveable { mutableStateOf<Window?>(null) }
+    Column(modifier = modifier.padding(16.dp)) {
+        WindowControls(openWindow = openWindow, onOpen = { openWindow = it }, modifier = modifier)
+    }
+    val window = openWindow
+    if (window == null) {
+        Text("Open a window to see checkins")
+    } else {
+        val inWindow = allCheckIns.filter { it.window == window }
+        AttendanceSummary(inWindow)
+        Column {
+            inWindow.forEach { checkIn ->
+                CheckInCard(checkIn, allCheckIns)
+            }
+        }
+
+    }
 }
