@@ -57,3 +57,9 @@ val sampleCheckIns = listOf(
 fun CheckIn.timeText(): String =
     if (status == CheckInStatus.Absent) "—"
     else "%02d:%02d".format(minutes / 60, minutes % 60)
+
+enum class StatusKind(val label :String) {
+    ON_TIME("On time"),
+    LATE("Late"),
+    ABSENT("Absent")
+}
