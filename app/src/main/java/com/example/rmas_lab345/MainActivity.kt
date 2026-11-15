@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -219,7 +221,9 @@ fun CheckInCard(checkIn: CheckIn,allCheckIns: List<CheckIn>, modifier: Modifier 
 @Composable
 fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
     var openWindow by rememberSaveable { mutableStateOf<Window?>(null) }
-    Column(modifier = modifier.padding(16.dp)) {
+    var checkIns by remember {mutableStateOf(sampleCheckIns)}
+    Column(modifier = modifier.fillMaxSize()
+        .verticalScroll(rememberScrollState()).padding(16.dp)) {
         WindowControls(openWindow = openWindow, onOpen = { openWindow = it }, modifier = modifier)
     }
     val window = openWindow
