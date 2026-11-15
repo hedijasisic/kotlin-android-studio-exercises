@@ -4,6 +4,7 @@ import android.R.id.primary
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Switch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -224,6 +228,7 @@ fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
     var openWindow by rememberSaveable { mutableStateOf<Window?>(null) }
     var checkIns by remember {mutableStateOf(sampleCheckIns)}
     var query by rememberSaveable { mutableStateOf("") }
+    var onlyLate by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()
         .verticalScroll(rememberScrollState()).padding(16.dp)) {
         WindowControls(openWindow = openWindow, onOpen = { openWindow = it }, modifier = modifier)
@@ -233,9 +238,11 @@ fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
         Text("Open a window to see checkins")
     } else {
         val inWindow = allCheckIns.filter { it.window == window }
-        val filtered = inWindow.filter{it.student.name.contains(query,ignoreCase = true)}
+        val filtered = inWindow.filter{it.student.name.contains(query,ignoreCase = true)
+                && (!onlyLate || it.status is CheckInStatus.Late)}
         AttendanceSummary(inWindow)
         SearchField(query=query, onQueryChange = { query = it })
+        LateOnlySwitch(onlyLate = onlyLate, onOnlyLateChange = {onlyLate = it})
         if(filtered.isEmpty()) {
             Text("No check-ins match the filter")
         } else {
@@ -267,6 +274,36 @@ fun SearchFieldPreview() {
             SearchField(query = "ami", onQueryChange = {})
         // PREDVIDI: tekst se neće mijenjati. Polje uvijek prikazuje 'query',
         // onQueryChange = {} ništa ne sprema, pa nakon kucanja ostaje prazno.
+        }
+    }
+}
+
+@Composable
+fun LateOnlySwitch(onlyLate : Boolean, onOnlyLateChange : (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier = Modifier.fillMaxWidth().toggleable(value = onlyLate, role = Role.Switch, onValueChange = {onOnlyLateChange})
+        .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically)
+    {
+        Text("Only late", Modifier.weight(1f))
+        Switch(checked = onlyLate, onCheckedChange = null)
+    }
+}
+
+@Preview(name = "On",showBackground = true)
+@Composable
+fun LateOnlySwitchOn() {
+    RMASlab345Theme {
+        Surface {
+            LateOnlySwitch(onlyLate = true, onOnlyLateChange = {})
+        }
+    }
+}
+@Preview(name = "Off",showBackground = true)
+@Composable
+fun LateOnlySwitchOff() {
+    RMASlab345Theme {
+        Surface {
+            LateOnlySwitch(onlyLate = false, onOnlyLateChange = {})
         }
     }
 }
