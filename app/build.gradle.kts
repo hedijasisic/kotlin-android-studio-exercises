@@ -67,4 +67,12 @@ dependencies {
     implementation("androidx.navigation3:navigation3-runtime:1.2.1")
     implementation("androidx.navigation3:navigation3-ui:1.2.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.9.0")
+    // Lab 7: Retrofit (HTTP zahtjevi) + JSON u Kotlin objekte
+    implementation("com.squareup.retrofit2:retrofit:3.0.0")
+    implementation("com.squareup.retrofit2:converter-kotlinx-serialization:3.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+
+    // Lab 7: slike s interneta (Coil 3)
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
 }
