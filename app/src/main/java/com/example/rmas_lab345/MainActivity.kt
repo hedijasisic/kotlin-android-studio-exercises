@@ -60,19 +60,45 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import com.example.rmas_lab345.ui.theme.RMASlab345Theme
 import kotlin.math.roundToInt
 
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            RMASlab345Theme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    AppNavigation(modifier = Modifier.padding(innerPadding))
-                }
-            }
-        }
-    }
-}
+class MainActivity : ComponentActivity()
+ { override fun onCreate(savedInstanceState: Bundle?) {
+     super.onCreate(savedInstanceState)
+     Log.d("Lab6", "Activity onCreate")
+     enableEdgeToEdge()
+     setContent {
+         RMASlab345Theme {
+             Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                 AppNavigation(modifier = Modifier.padding(innerPadding))
+             }
+         }
+     }
+ }
+
+     override fun onStart() {
+         super.onStart()
+         Log.d("Lab6", "Activity onStart")
+     }
+
+     override fun onResume() {
+         super.onResume()
+         Log.d("Lab6", "Activity onResume")
+     }
+
+     override fun onPause() {
+         super.onPause()
+         Log.d("Lab6", "Activity onPause")
+     }
+
+     override fun onStop() {
+         super.onStop()
+         Log.d("Lab6", "Activity onStop")
+     }
+
+     override fun onDestroy() {
+         super.onDestroy()
+         Log.d("Lab6", "Activity onDestroy")
+     }
+ }
 
 //@Composable
 //fun CheckInCard(checkIn: CheckIn, modifier: Modifier = Modifier) {
