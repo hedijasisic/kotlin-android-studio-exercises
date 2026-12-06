@@ -39,7 +39,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 )
             }
             entry<LectureDetail> { key ->
-                ProfessorScreen(allCheckIns = sampleCheckIns)   // Dio 3: ide ProfessorRoute
+                ProfessorRoute(lectureId = key.lectureId)
             }
         }
     )

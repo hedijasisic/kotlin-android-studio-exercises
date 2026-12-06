@@ -237,45 +237,83 @@ fun CheckInCard(checkIn: CheckIn,allCheckIns: List<CheckIn>, modifier: Modifier 
 //   kopira se u Bundle pri svakoj promjeni, ima ograničenje veličine, a poslovna logika bi ostala
 //   zarobljena u UI-ju i ne bi se mogla testirati običnim unit testom.
 @Composable
-fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
-    var openWindow by rememberSaveable { mutableStateOf<Window?>(null) }
-    var checkIns by remember { mutableStateOf(allCheckIns) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var onlyLate by rememberSaveable { mutableStateOf(false) }
-
+fun ProfessorScreen(
+    state: LectureUiState,
+    onOpen: (Window) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onOnlyLateChange: (Boolean) -> Unit,
+    onSave: (CheckIn) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        WindowControls(openWindow = openWindow, onOpen = { openWindow = it })
+        Text(
+            text = "Lecture ${state.lecture.number} · ${state.lecture.title}",
+            style = MaterialTheme.typography.titleLarge
+        )
+        WindowControls(openWindow = state.openWindow, onOpen = onOpen)
 
-        val window = openWindow
+        val window = state.openWindow
         if (window == null) {
             Text("Open a window to see checkins")
         } else {
-            val inWindow = checkIns.filter { it.window == window }
-            val filtered = inWindow.filter {
-                it.student.name.contains(query, ignoreCase = true) &&
-                        (!onlyLate || it.status is CheckInStatus.Late)
-            }
-            AttendanceSummary(inWindow)
-            SearchField(query = query, onQueryChange = { query = it })
-            LateOnlySwitch(onlyLate = onlyLate, onOnlyLateChange = { onlyLate = it })
-            if (filtered.isEmpty()) {
+            AttendanceSummary(state.inWindow)
+            SearchField(query = state.query, onQueryChange = onQueryChange)
+            LateOnlySwitch(onlyLate = state.onlyLate, onOnlyLateChange = onOnlyLateChange)
+            if (state.shown.isEmpty()) {
                 Text("No check-ins match the filter")
             } else {
                 Column {
-                    filtered.forEach { checkIn ->
-                        CheckInCard(checkIn, checkIns)
+                    state.shown.forEach { checkIn ->
+                        CheckInCard(checkIn, state.checkIns)
                     }
                 }
             }
             ManualCheckInForm(
                 window = window,
-                existing = inWindow,
-                onSave = { checkIns = checkIns + it }
+                existing = state.inWindow,
+                onSave = onSave
+            )
+        }
+    }
+}
+
+@Preview(name = "No open window", showBackground = true)
+@Composable
+fun ProfessorScreenNoWindowPreview() {
+    RMASlab345Theme {
+        Surface {
+            ProfessorScreen(
+                state = LectureUiState(lecture = sampleLectures.last(), checkIns = sampleCheckIns),
+                onOpen = {},
+                onQueryChange = {},
+                onOnlyLateChange = {},
+                onSave = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Middle + Only late", showBackground = true)
+@Composable
+fun ProfessorScreenMiddleOnlyLatePreview() {
+    RMASlab345Theme {
+        Surface {
+            ProfessorScreen(
+                state = LectureUiState(
+                    lecture = sampleLectures.last(),
+                    openWindow = Window.MIDDLE,
+                    checkIns = sampleCheckIns,
+                    onlyLate = true
+                ),
+                onOpen = {},
+                onQueryChange = {},
+                onOnlyLateChange = {},
+                onSave = {}
             )
         }
     }
