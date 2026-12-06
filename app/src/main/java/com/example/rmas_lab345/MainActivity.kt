@@ -67,13 +67,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             RMASlab345Theme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    val late = sampleCheckIns.filter{it.status is CheckInStatus.Late}
-                    val lateCount = late.size
-                    val lateNames = late.map{it.student.name}
-                    Column{
-                        Text(text = "Late: $lateCount" )
-                        Text(text = "Late students: ${lateNames.joinToString(separator= ", ")}")
-                    }
+                    AppNavigation(modifier = Modifier.padding(innerPadding))
                 }
             }
         }
@@ -226,7 +220,7 @@ fun CheckInCard(checkIn: CheckIn,allCheckIns: List<CheckIn>, modifier: Modifier 
         CheckInRow(checkIn)
         if(expanded) {
             Column(modifier = Modifier.padding(start = 64.dp)) {
-                sampleCheckIns.forEach() { c ->
+                sampleCheckIns.forEach { c ->
                     Text(text = "${c.window.label}: ${c.status.label()}")
                 }
             }
@@ -234,41 +228,56 @@ fun CheckInCard(checkIn: CheckIn,allCheckIns: List<CheckIn>, modifier: Modifier 
     }
 }
 
+// PREDVIDI (Dio 0): u ProfessorScreenu iz Lab 5 sam stavila openWindow u obični remember.
+//   Otvorim middle, dodam ručnu prijavu za IB107 Tarik Hodžić i rotiram telefon.
+//   Ostaje: pretraga (query), prekidač Only late i scroll (rememberSaveable / rememberScrollState).
+//   Nestaje: otvoreni prozor (vrati se na "Open a window...") i Tarikova prijava (remember).
+//   Ne mozemo sve staviti u bundle,jer je mali i služi za sitno stanje prikaza
+//   (string, boolean, enum). Lista prijava nije Bundle-friendly (treba Parcelable ili vlastiti Saver),
+//   kopira se u Bundle pri svakoj promjeni, ima ograničenje veličine, a poslovna logika bi ostala
+//   zarobljena u UI-ju i ne bi se mogla testirati običnim unit testom.
 @Composable
 fun ProfessorScreen(allCheckIns: List<CheckIn>, modifier: Modifier = Modifier) {
     var openWindow by rememberSaveable { mutableStateOf<Window?>(null) }
-    var checkIns by remember {mutableStateOf(sampleCheckIns)}
+    var checkIns by remember { mutableStateOf(allCheckIns) }
     var query by rememberSaveable { mutableStateOf("") }
     var onlyLate by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = modifier.fillMaxSize()
-        .verticalScroll(rememberScrollState()).padding(16.dp)) {
-        WindowControls(openWindow = openWindow, onOpen = { openWindow = it }, modifier = modifier)
-    }
-    val window = openWindow
-    if (window == null) {
-        Text("Open a window to see checkins")
-    } else {
-        val inWindow = allCheckIns.filter { it.window == window }
-        val filtered = inWindow.filter{it.student.name.contains(query,ignoreCase = true)
-                && (!onlyLate || it.status is CheckInStatus.Late)}
-        AttendanceSummary(inWindow)
-        SearchField(query=query, onQueryChange = { query = it })
-        LateOnlySwitch(onlyLate = onlyLate, onOnlyLateChange = {onlyLate = it})
-        if(filtered.isEmpty()) {
-            Text("No check-ins match the filter")
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        WindowControls(openWindow = openWindow, onOpen = { openWindow = it })
+
+        val window = openWindow
+        if (window == null) {
+            Text("Open a window to see checkins")
         } else {
-            Column {
-                filtered.forEach { checkIn ->
-                    CheckInCard(checkIn, allCheckIns)
+            val inWindow = checkIns.filter { it.window == window }
+            val filtered = inWindow.filter {
+                it.student.name.contains(query, ignoreCase = true) &&
+                        (!onlyLate || it.status is CheckInStatus.Late)
+            }
+            AttendanceSummary(inWindow)
+            SearchField(query = query, onQueryChange = { query = it })
+            LateOnlySwitch(onlyLate = onlyLate, onOnlyLateChange = { onlyLate = it })
+            if (filtered.isEmpty()) {
+                Text("No check-ins match the filter")
+            } else {
+                Column {
+                    filtered.forEach { checkIn ->
+                        CheckInCard(checkIn, checkIns)
+                    }
                 }
             }
+            ManualCheckInForm(
+                window = window,
+                existing = inWindow,
+                onSave = { checkIns = checkIns + it }
+            )
         }
-        ManualCheckInForm(
-            window = window,
-            existing = inWindow,
-            onSave = { checkIns = checkIns + it }
-        )
-
     }
 }
 @Composable
@@ -296,7 +305,7 @@ fun SearchFieldPreview() {
 
 @Composable
 fun LateOnlySwitch(onlyLate : Boolean, onOnlyLateChange : (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = Modifier.fillMaxWidth().toggleable(value = onlyLate, role = Role.Switch, onValueChange = {onOnlyLateChange})
+    Row(modifier = Modifier.fillMaxWidth().toggleable(value = onlyLate, role = Role.Switch, onValueChange = onOnlyLateChange    )
         .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically)
     {
