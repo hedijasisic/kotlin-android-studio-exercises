@@ -35,44 +35,53 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.example.rmas_lab345.ui.theme.RMASlab345Theme
-
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+// PREDVIDI (Zadatak 8): sa internetom otvorim Students (lista se učita i upiše u bazu), pa Airplane mode,
+//   potpuno zatvorim aplikaciju i otvorim je ponovo. Vidim SAČUVANU listu iz baze (8 studenata) uz crvenu
+//   poruku "Offline. Showing saved students.", jer ekran čita iz Rooma, a refresh() pada na IOException
+//   prije upisa. Slike: vide se samo one koje je Coil već jednom prikazao (keširane); za ostale nema
+//   interneta, pa je tu error boja.
 @Composable
 fun StudentsRoute(modifier: Modifier = Modifier) {
-    val vm: StudentsViewModel = viewModel { StudentsViewModel() }
+    val context = LocalContext.current.applicationContext
+    val vm: StudentsViewModel = viewModel {
+        StudentsViewModel(StudentsRepository(Network.api, AppDatabase.get(context).studentDao()))
+    }
     val state by vm.uiState.collectAsStateWithLifecycle()
-    StudentsScreen(state = state, onRetry = vm::load, modifier = modifier)
+    StudentsScreen(state = state, onRefresh = vm::refresh, modifier = modifier)
 }
 
 @Composable
 fun StudentsScreen(
     state: StudentsUiState,
-    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    when (state) {
-        StudentsUiState.Loading -> Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            CircularProgressIndicator()
-        }
-
-        is StudentsUiState.Error -> Column(
-            modifier = modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(text = state.message, textAlign = TextAlign.Center)
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(onClick = onRetry) { Text("Try again") }
-        }
-
-        is StudentsUiState.Success -> Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
             Text(
                 text = "Students (${state.students.size})",
                 style = MaterialTheme.typography.titleLarge
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(onClick = onRefresh, enabled = !state.refreshing) { Text("Refresh") }
+        }
+        if (state.refreshing) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        state.error?.let {
+            Text(text = it, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (state.students.isEmpty() && !state.refreshing) {
+            Text("No saved students yet. Connect to the internet and tap Refresh.")
+        } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.students, key = { it.id }) { student ->
                     StudentRow(student)
@@ -114,32 +123,34 @@ private val previewStudents = listOf(
     StudentDto(2, "Amir Imširović", "IB102", 2, "https://example.com/amir.png"),
     StudentDto(3, "Faris Ćosić", "IB103", 2, "https://example.com/faris.png")
 )
-
-@Preview(name = "Loading", showBackground = true)
+@Preview(name = "List", showBackground = true)
 @Composable
-fun StudentsScreenLoadingPreview() {
+fun StudentsScreenListPreview() {
     RMASlab345Theme {
-        Surface { StudentsScreen(state = StudentsUiState.Loading, onRetry = {}) }
+        Surface { StudentsScreen(state = StudentsUiState(students = previewStudents), onRefresh = {}) }
     }
 }
 
-@Preview(name = "Success", showBackground = true)
+@Preview(name = "Offline", showBackground = true)
 @Composable
-fun StudentsScreenSuccessPreview() {
-    RMASlab345Theme {
-        Surface { StudentsScreen(state = StudentsUiState.Success(previewStudents), onRetry = {}) }
-    }
-}
-
-@Preview(name = "Error", showBackground = true)
-@Composable
-fun StudentsScreenErrorPreview() {
+fun StudentsScreenOfflinePreview() {
     RMASlab345Theme {
         Surface {
             StudentsScreen(
-                state = StudentsUiState.Error("No internet or the server is not responding."),
-                onRetry = {}
+                state = StudentsUiState(
+                    students = previewStudents,
+                    error = "Offline. Showing saved students."
+                ),
+                onRefresh = {}
             )
         }
+    }
+}
+
+@Preview(name = "Empty", showBackground = true)
+@Composable
+fun StudentsScreenEmptyPreview() {
+    RMASlab345Theme {
+        Surface { StudentsScreen(state = StudentsUiState(refreshing = true), onRefresh = {}) }
     }
 }

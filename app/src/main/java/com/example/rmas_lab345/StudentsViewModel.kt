@@ -4,56 +4,66 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
 
-sealed interface StudentsUiState {
-    data object Loading : StudentsUiState
-    data class Success(val students: List<StudentDto>) : StudentsUiState
-    data class Error(val message: String) : StudentsUiState
-}
+data class StudentsUiState(
+    val students: List<StudentDto> = emptyList(),
+    val sort: SortOrder = SortOrder.NAME,
+    val lastSync: Long? = null,
+    val refreshing: Boolean = false,
+    val error: String? = null
+)
 
-// PREDVIDI (Zadatak 8): kad bismo hvatali samo IOException, a JSON na GitHubu je pokvaren,
-//   izuzetak bi bio SerializationException koji niko ne hvata. Neuhvaćen izuzetak u
-//   viewModelScope.launch ruši aplikaciju, pa korisnik ne bi vidio poruku nego bi aplikacija pala.
-class StudentsViewModel(
-    private val api: StudentsApi = Network.api
-) : ViewModel() {
+private data class RefreshStatus(val refreshing: Boolean = false, val error: String? = null)
 
-    private val _uiState = MutableStateFlow<StudentsUiState>(StudentsUiState.Loading)
-    val uiState: StateFlow<StudentsUiState> = _uiState.asStateFlow()
+class StudentsViewModel(private val repository: StudentsRepository) : ViewModel() {
+
+    private val status = MutableStateFlow(RefreshStatus())
+
+    val uiState: StateFlow<StudentsUiState> =
+        combine(repository.students, status) { students, st ->
+            StudentsUiState(
+                students = students,
+                refreshing = st.refreshing,
+                error = st.error
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StudentsUiState())
 
     init {
-        Log.d("Lab7", "StudentsViewModel created")
-        load()
+        Log.d("Lab8", "StudentsViewModel created")
+        refresh()
     }
 
-    fun load() {
-        _uiState.value = StudentsUiState.Loading
+    fun refresh() {
+        status.value = RefreshStatus(refreshing = true)
         viewModelScope.launch {
             try {
-                val students = api.getStudents()
-                _uiState.value = StudentsUiState.Success(students)
-                Log.d("Lab7", "Loaded ${students.size} students")
+                repository.refresh()
+                status.value = RefreshStatus()
             } catch (e: IOException) {
-                Log.e("Lab7", "Network error", e)
-                _uiState.value = StudentsUiState.Error("No internet or the server is not responding.")
+                Log.e("Lab8", "Network error", e)
+                status.value = RefreshStatus(error = "Offline. Showing saved students.")
             } catch (e: HttpException) {
-                Log.e("Lab7", "HTTP error ${e.code()}", e)
-                _uiState.value = StudentsUiState.Error("Server error: ${e.code()}.")
+                Log.e("Lab8", "HTTP error ${e.code()}", e)
+                status.value = RefreshStatus(error = "Server error: ${e.code()}. Showing saved students.")
             } catch (e: SerializationException) {
-                Log.e("Lab7", "Unexpected data", e)
-                _uiState.value = StudentsUiState.Error("The server sent unexpected data.")
+                Log.e("Lab8", "Unexpected data", e)
+                status.value = RefreshStatus(error = "The server sent unexpected data. Showing saved students.")
             }
         }
     }
 
     override fun onCleared() {
-        Log.d("Lab7", "StudentsViewModel cleared")
+        Log.d("Lab8", "StudentsViewModel cleared")
         super.onCleared()
     }
 }
+
+enum class SortOrder { NAME, INDEX }
