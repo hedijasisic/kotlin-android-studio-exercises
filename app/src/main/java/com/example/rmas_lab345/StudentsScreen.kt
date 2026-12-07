@@ -1,6 +1,5 @@
 package com.example.rmas_lab345
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +38,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.FilterChip
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 // PREDVIDI (Zadatak 8): sa internetom otvorim Students (lista se učita i upiše u bazu), pa Airplane mode,
 //   potpuno zatvorim aplikaciju i otvorim je ponovo. Vidim SAČUVANU listu iz baze (8 studenata) uz crvenu
 //   poruku "Offline. Showing saved students.", jer ekran čita iz Rooma, a refresh() pada na IOException
@@ -48,16 +51,20 @@ import androidx.compose.ui.platform.LocalContext
 fun StudentsRoute(modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
     val vm: StudentsViewModel = viewModel {
-        StudentsViewModel(StudentsRepository(Network.api, AppDatabase.get(context).studentDao()))
+        StudentsViewModel(
+            StudentsRepository(Network.api, AppDatabase.get(context).studentDao()),
+            SettingsRepository(context.settingsDataStore)
+        )
     }
     val state by vm.uiState.collectAsStateWithLifecycle()
-    StudentsScreen(state = state, onRefresh = vm::refresh, modifier = modifier)
+    StudentsScreen(state = state, onRefresh = vm::refresh, onSortChange = vm::setSort, modifier = modifier)
 }
 
 @Composable
 fun StudentsScreen(
     state: StudentsUiState,
     onRefresh: () -> Unit,
+    onSortChange: (SortOrder) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
@@ -71,6 +78,17 @@ fun StudentsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
             TextButton(onClick = onRefresh, enabled = !state.refreshing) { Text("Refresh") }
+        }
+        Text(text = lastSyncLabel(state.lastSync), style = MaterialTheme.typography.bodySmall)
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SortOrder.entries.forEach { order ->
+                FilterChip(
+                    selected = state.sort == order,
+                    onClick = { onSortChange(order) },
+                    label = { Text(if (order == SortOrder.NAME) "Name" else "Index") }
+                )
+            }
         }
         if (state.refreshing) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -127,7 +145,7 @@ private val previewStudents = listOf(
 @Composable
 fun StudentsScreenListPreview() {
     RMASlab345Theme {
-        Surface { StudentsScreen(state = StudentsUiState(students = previewStudents), onRefresh = {}) }
+        Surface { StudentsScreen(state = StudentsUiState(students = previewStudents), onRefresh = {}, onSortChange = {}) }
     }
 }
 
@@ -141,7 +159,8 @@ fun StudentsScreenOfflinePreview() {
                     students = previewStudents,
                     error = "Offline. Showing saved students."
                 ),
-                onRefresh = {}
+                onRefresh = {},
+                onSortChange={}
             )
         }
     }
@@ -151,6 +170,9 @@ fun StudentsScreenOfflinePreview() {
 @Composable
 fun StudentsScreenEmptyPreview() {
     RMASlab345Theme {
-        Surface { StudentsScreen(state = StudentsUiState(refreshing = true), onRefresh = {}) }
+        Surface { StudentsScreen(state = StudentsUiState(refreshing = true), onRefresh = {},onSortChange={}) }
     }
 }
+fun lastSyncLabel(time: Long?): String =
+    if (time == null) "Never synced"
+    else "Last sync: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(time))

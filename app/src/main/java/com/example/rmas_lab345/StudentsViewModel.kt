@@ -23,19 +23,23 @@ data class StudentsUiState(
 
 private data class RefreshStatus(val refreshing: Boolean = false, val error: String? = null)
 
-class StudentsViewModel(private val repository: StudentsRepository) : ViewModel() {
+class StudentsViewModel(private val repository: StudentsRepository,private val settings: SettingsRepository) : ViewModel() {
 
     private val status = MutableStateFlow(RefreshStatus())
 
     val uiState: StateFlow<StudentsUiState> =
-        combine(repository.students, status) { students, st ->
+        combine(repository.students, settings.settings, status) { students, set, st ->
             StudentsUiState(
-                students = students,
+                students = when (set.sort) {
+                    SortOrder.NAME -> students.sortedBy { it.name }
+                    SortOrder.INDEX -> students.sortedBy { it.index }
+                },
+                sort = set.sort,
+                lastSync = set.lastSync,
                 refreshing = st.refreshing,
                 error = st.error
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StudentsUiState())
-
     init {
         Log.d("Lab8", "StudentsViewModel created")
         refresh()
@@ -46,6 +50,7 @@ class StudentsViewModel(private val repository: StudentsRepository) : ViewModel(
         viewModelScope.launch {
             try {
                 repository.refresh()
+                settings.setLastSync(System.currentTimeMillis())
                 status.value = RefreshStatus()
             } catch (e: IOException) {
                 Log.e("Lab8", "Network error", e)
@@ -59,11 +64,12 @@ class StudentsViewModel(private val repository: StudentsRepository) : ViewModel(
             }
         }
     }
+    fun setSort(sort: SortOrder) {
+        viewModelScope.launch { settings.setSort(sort) }
+    }
 
     override fun onCleared() {
         Log.d("Lab8", "StudentsViewModel cleared")
         super.onCleared()
     }
 }
-
-enum class SortOrder { NAME, INDEX }
