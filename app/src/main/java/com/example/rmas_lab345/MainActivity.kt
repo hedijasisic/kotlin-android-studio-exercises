@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import android.widget.RadioButton
 import android.widget.Switch
 import androidx.activity.ComponentActivity
