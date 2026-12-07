@@ -44,7 +44,10 @@ class StudentsViewModel(private val repository: StudentsRepository,private val s
         Log.d("Lab8", "StudentsViewModel created")
         refresh()
     }
-
+    // PREDVIDI (Zadatak 12): sa "api/sabotage/broken.json" i Refreshom: u Lab 7 se vidjela samo greška
+    //   (cijeli ekran Error, bez liste). Sada se vidi poruka greške "The server sent unexpected data.
+    //   Showing saved students." ZAJEDNO sa zadnjom dobrom listom iz baze. SerializationException je
+    //   uhvaćen prije upsertAll, pa baza ostaje netaknuta, a ekran čita iz baze.
     fun refresh() {
         status.value = RefreshStatus(refreshing = true)
         viewModelScope.launch {

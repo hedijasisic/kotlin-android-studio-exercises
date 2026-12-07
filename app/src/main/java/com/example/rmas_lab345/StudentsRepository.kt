@@ -17,6 +17,9 @@ class StudentsRepository(
     suspend fun refresh() {
         val fromApi = api.getStudents()
         dao.upsertAll(fromApi.map { it.toEntity() })
+        dao.deleteAllExcept(fromApi.map { it.id })
+        Log.d("Lab8", "Saved ${fromApi.size} students, in database: ${dao.count()}")
+        dao.upsertAll(fromApi.map { it.toEntity() })
         Log.d("Lab8", "Saved ${fromApi.size} students, in database: ${dao.count()}")
     }
 }

@@ -15,4 +15,7 @@ interface StudentDao {
 
     @Query("SELECT COUNT(*) FROM students")
     suspend fun count(): Int
+
+    @Query("DELETE FROM students WHERE id NOT IN (:ids)")
+    suspend fun deleteAllExcept(ids: List<Int>)
 }
